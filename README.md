@@ -7,6 +7,12 @@ router would offer and never changes the agent's turn.
 
 Design: [docs/design.md](docs/design.md).
 
+> [!WARNING]
+> ### Development in early-stages  
+> If you're reading this  
+> the repository went Public by mistake,  
+> Please came back soon!  
+
 ## Develop
 
 ```

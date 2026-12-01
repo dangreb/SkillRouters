@@ -25,6 +25,10 @@ class ModelUnavailable(RuntimeError):
     """The model is not READY on the server (the plugin never loads it)."""
 
 
+## TODO: We built this neat client to interface with our Triton Inference Server
+## TODO: Deliverable suit is comming soon, with more sensible contraptions
+
+
 class Encode:
     def __init__(self, url: str, *, ca_file: str = "", timeout_s: float = 30.0):
         self.url = url.rstrip("/")
