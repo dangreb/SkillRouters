@@ -1,0 +1,26 @@
+name: skill-routers
+version: 0.1.0a0
+manifest_version: 2
+api_version: 1
+description: Skill Router (shadow mode) - records which skill it would offer for each message; never changes the turn
+license: MIT
+tags: [skills, routing]
+provides_hooks:
+  - pre_llm_call
+  - pre_api_request
+  - pre_tool_call
+  - post_tool_call
+  - on_skill_lifecycle
+  - on_session_end
+  - on_session_finalize
+python_dependencies:
+  - "numpy>=1.26,<3"
+config_schema:
+  mode: {type: str, default: shadow, description: "Which mode runs (shadow)"}
+  triton_url: {type: str, default: "https://triton.lab.home.arpa", description: "Inference server (KServe v2 HTTP)"}
+  ca_file: {type: str, default: "", description: "CA bundle for the server's certificate"}
+  embedder: {type: str, default: qwen3-embedding-4b, description: "Embedding model name on the server"}
+  reranker: {type: str, default: qwen3-reranker-4b, description: "Reranker model name on the server"}
+  top_k: {type: int, default: 10, description: "Candidates passed to the reranker"}
+  threshold: {type: float, default: 0.5, description: "Offer a skill only if p(yes) is above this"}
+  magnets_file: {type: str, default: "", description: "JSONL of example requests per skill (name, requests_en, requests_pt)"}

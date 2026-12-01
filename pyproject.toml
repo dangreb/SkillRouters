@@ -1,0 +1,24 @@
+[project]
+name = "skill-routers"
+version = "0.1.0a0"
+description = "Skill Router for agent harnesses: one skill or silence per message (Hermes plugin, shadow mode first)"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["numpy>=1.26"]
+
+[project.entry-points."hermes_agent.plugins"]
+skill-routers = "skill_routers.harness.hermes:register"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/skill_routers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
