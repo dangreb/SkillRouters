@@ -20,7 +20,7 @@ description alone. Curation (rule 9, by criterion) is applied by the app later; 
 
 ```
 skill_routers/
-  core/        harness-agnostic: settings, catalog, encoders (Triton), router, worker, journal
+  core/        harness-agnostic: settings, catalog, encode (today a Triton backend), router, worker, journal
   modes/       the coupling base class and its modes (Shadow now; Hint, Context, Announce later)
   harness/
     hermes/    adapter: register(ctx) maps Hermes hooks onto the coupling's application points
@@ -59,16 +59,28 @@ The journal lives in the base class, so every mode records the same facts and mo
   (one thread, its own pool) does the encoding and reranking.
 - A mode that must wait (Hint) waits only up to its budget; past it, the turn goes on without a hint and the
   worker still finishes and records.
-- The plugin never loads or unloads a Triton model. If a model is not READY, the turn is recorded as
+- The plugin never loads or unloads a model on the inference server. If a model is not READY, the turn is recorded as
   `unavailable` for that level and skipped.
 - Any error inside the plugin is caught and recorded; Hermes is never handed an exception.
+
+## Encode
+
+`core/encode.py` (`Encode`) talks to the inference server: model readiness, embeddings, reranking. Today it
+speaks Triton's KServe v2 HTTP only, and the Qwen3 formats (query instruction, raw documents, reranker
+instruction B) are fixed in it. Planned: an interface with backends (Triton, OpenAI-compatible
+`/v1/embeddings` + `/rerank`, hosted APIs, optional in-process) and a per-model profile carrying those formats.
+The `triton_url` setting will be renamed when that lands.
 
 ## Catalog
 
 Built from Hermes' own helpers (`tools.skills_tool.find_all_skills`): `name` is the `load_name` that `skill_view`
 accepts, and disabled, shadowed and other-platform skills are already out. Description vectors are cached on disk
-in the plugin data dir, keyed by a hash of each description, so a restart re-encodes only what changed.
-Re-syncing when skills change mid-session is deferred.
+in the plugin data dir, one cache per embedder, keyed by a hash of each text, so a restart re-encodes only what
+changed.
+
+The scan happens once per process: at registration the coupling starts it in the background (`warm()`) if the
+embedder is ready; otherwise the first routed turn builds it. Re-syncing when skills change while the process
+runs is deferred.
 
 ## Journal (what Shadow records)
 
