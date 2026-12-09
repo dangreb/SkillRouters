@@ -108,6 +108,63 @@ Under `plugins.entries.skill-routers.settings` in Hermes' `config.yaml` (all opt
 | `hint_template` | (Hint mode) | text of the hint |
 | `budget_ms` | (Hint mode) | how long a turn may wait for the router |
 
+Pending (user, 2026-12-08): when magnet generation moves into the plugin, its action vocabulary (the `action`
+enum in the magnet prompt and schema) must be a setting, not a constant. The vocabulary built on the acervo
+proved too narrow for SkillsBench: 74 of 202 skills chose verbs outside it. The list must be configurable per
+install, with the study's current list (prompt v6.1, schema v4.1, 37 verbs including `other`) as the default.
+
+Pending (user, 2026-12-09): the repeller judge labels each skill's content (`content_flags`: promotional,
+embedded_instructions, harmful). On catalog A it flagged `godmode` and `obliteratus` as harmful. The user wants
+those labels kept and used later through plugin settings: configurable exclusions (for example, leave out
+skills flagged harmful) and a way for the user to mark a skill "trusted", which overrides a flag. Not now. Caution: on catalog A, 13 of 29
+skills regenerated with almost the same input changed `description_fit` or `content_flags` (the backend takes
+no seed). A full repeat run on catalog A measured it:
+- `description_fit` agreement 80% (κ 0.39), `content_flags` 85% (κ 0.35);
+- `harmful` stable, `promotional` mostly stable, `embedded_instructions` agrees about 1 in 5 times.
+Settings should rely on a vote over runs (for example 2 of 3), never on one run.
+
+Idea for later (user, 2026-12-09): a "magnet bank" in the plugin. The plugin would hold several magnet sets for
+the same catalog side by side (for example from different generators or settings) and pick or compare them,
+instead of the single `magnets_file`. The SkillsBench study already works this way in Helix: one label and one
+vector index per set (`Magnet`, `Magnet_luna`, `Magnet_lunalow`), all linked to the same Skill nodes. Nothing is
+designed yet.
+
+Held design changes (user, 2026-12-09). Both are on hold until a harder public scenario has been defined and
+tested. The reason: on SkillsBench the magnets only change which skills reach level 2, and the gold skill already
+reaches it in 86/87 tasks, so their level-2 effect can't be read there.
+
+- **Magnets in the reranker.** The reranker document would carry a few of the skill's magnets as well as
+  `name: description`, so the magnets act where the remaining errors are.
+- **Negative pole of magnets.** A second judge pass would write requests that should not lead to the skill.
+  Four cases, and where each fits:
+  - A name or description that misleads relative to the body: repellers fit well, since the judge reads the
+    body.
+  - Disambiguation between similar skills: repellers fit best, but the judge must see the skill together with
+    its nearest neighbours, not one skill per call.
+  - Skills that are too generic: better as a per-skill specificity label applied by one criterion to the whole
+    catalog.
+  - Improper, malicious or advertising content: a curation flag that the rule acts on, not a distance in the
+    embedding.
+
+  Repellers would act first at level 1, as a margin between the nearest magnet and the nearest repeller.
+  Writing "not for: …" into the reranker document is risky, because rerankers tend to ignore negation and may
+  reward the shared words instead.
+
+  Update (2026-12-09, development sets, Qwen3-0.6B pair): the second pass now follows repel prompt v2 (schema
+  v2.1). It asks when a skill should not be selected, and returns:
+  - the skill's conditions;
+  - one affirmative scope line (`applies_when`, which may not use "not", "skip" and the like);
+  - minimal-pair repellers;
+  - the two labels.
+
+  Results so far:
+  - Level-1 repellers, as score = both − max(0, r − m), added 0–2 hits and cut recall@10 from 0.946 to 0.916.
+    They are **discarded** as a level-1 mechanism and kept as data only.
+  - The `applies_when` line in the reranker document helped (matched hits 75 → 80).
+  - All magnets in the document ("magall") helped the most: matched hits 75 → 80, held-out false offers
+    29 → 11 out of 156.
+  The Qwen3-4B pair is pending. The live scenarios are in `bench/plans/scenarios.md`.
+
 ## Packaging
 
 uv project, src layout, Python >= 3.11, one runtime dependency (numpy). Installed as a pip package, Hermes finds
