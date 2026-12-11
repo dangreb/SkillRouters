@@ -24,21 +24,30 @@ almost nothing.
 
 ## How it works
 
-Retrieve, rerank, and abstain:
+Retrieve, rerank, and abstain. This is the setup the research has reached so far:
 
 ```mermaid
 flowchart LR
     M[User message] --> L1["Level 1: gatekeeper<br/>Qwen3-Embedding-4B<br/>top 10 skills"]
-    L1 --> L2["Level 2: decider<br/>Qwen3-Reranker-4B, instruction B<br/>p(yes) for each candidate"]
-    L2 -->|"best p(yes) > 0.5"| O[Offer one skill]
-    L2 -->|otherwise| S[Silence]
+    L1 --> L2["Level 2: decider<br/>Qwen3-Reranker-4B, instruction B<br/>reads name, description and magnets"]
+    L2 --> G["Better than<br/>offering nothing?"]
+    G -->|"yes, above the threshold"| O[Offer one skill]
+    G -->|otherwise| S[Silence]
 ```
 
 1. **Gatekeeper.** The message is embedded and compared with every skill. Each skill scores the better of two
-   matches: against its description, and against its magnets. The top 10 go on.
-2. **Decider.** A reranker reads `name: description` for each candidate and estimates how likely it is to fit
-   the message. The router offers the best candidate only if that probability is above a threshold (0.5 by
-   default). Otherwise it stays silent.
+   matches: against its description, and against its [magnets](#magnets). The top 10 go on.
+2. **Decider.** A reranker reads each candidate as `name: description` followed by its magnets ("Typical
+   requests: …") and scores how well it fits the message.
+3. **Offer or stay silent.** The reranker also scores a "none" document, which stands for offering nothing.
+   The offer signal is the gap between the best skill and "none": *is this skill better than no skill at all?*
+   The router offers only when that gap is above a threshold. This signal separated fitting from non-fitting
+   messages better than the reranker's plain probability on every test set.
+
+> [!NOTE]
+> The plugin in this repository still runs the earlier version of this setup: the reranker reads
+> `name: description` only, and the router offers when its probability is above 0.5. Bringing the plugin up to
+> the research setup is on the list.
 
 ## Magnets
 
@@ -89,6 +98,8 @@ level-1 score = max(magnet score, cosine(message, description))
   evidence. A mean would penalize broad skills whose magnets differ on purpose.
 - **Kept beside the description.** Magnets raise recall but pick worse at the top on their own (see the numbers
   below). Keeping both fills the candidate list, and the level-2 reranker makes the choice.
+- **Read again at level 2.** The reranker sees the skill's magnets next to its description, so they help pick
+  the skill as well as find it.
 - **Optional.** A skill without magnets is scored on its description alone.
 
 ### How they are made
@@ -115,6 +126,11 @@ On SkillsBench, with Qwen3-Embedding-4B:
 | all of a task's skills in the top 10 | 0.736 | 0.828 |
 | top-1 AUC, level 1 alone | 0.891 | 0.947 |
 
+On the harder public test, magnets matter at both levels: see [Where the research stands](#where-the-research-stands).
+
+**Inside the reranker.** On the smaller Qwen3-0.6B pair, adding magnets to the reranker's input cut false
+offers on held-out negatives from 29 to 11 of 156. That is where this effect first showed.
+
 **They carry over to another embedder.** We tried the same idea with
 [SkillRouter-Embedding-0.6B](https://huggingface.co/pipizhao/SkillRouter-Embedding-0.6B), from another model
 family, which reads the skill's full text. On the private set, adding magnets put a fitting skill among the
@@ -139,48 +155,6 @@ at the top 1:
 
 That is why the description stays in the score and a reranker decides.
 
-### Repellers: the other pole
-
-A magnet has two poles, and so do ours. **Magnets** pull a message toward a skill. **Repellers** mark where the
-pull should stop: requests on the same topic that should *not* lead to the skill.
-
-A second judge pass writes them, from a different angle: *when should this skill not be selected?* For each
-skill it returns:
-
-- the skill's **conditions**: language, product, material, stage of work, kind of action;
-- one **scope line**, written as what must hold ("Applies when…"), never as "not" or "except";
-- **minimal-pair repellers**: requests on the same topic that miss exactly one condition.
-
-| | `rss-feeds` |
-|---|---|
-| Scope line | "Applies when the person wants a one-time read or discovery of an RSS, Atom, or JSON Feed, or a page that may advertise one." |
-| Magnet (attracts) | "Can you find the feed for this site and show me its latest posts?" |
-| Repeller (misses the stage of work) | "Can you check this feed every morning and message me whenever a new post appears?" |
-| Repeller (misses the stage of work) | "I follow a dozen blogs; can you track their feeds and keep a list of what I haven't read yet?" |
-
-Same feeds, but ongoing monitoring instead of a one-time read: that belongs to another skill.
-
-Where this helps, and where it doesn't:
-
-| Case | Covered? |
-|---|---|
-| A name or description that promises something other than what the body does | Yes, by the conditions and the scope line: the judge reads the body. |
-| Two similar skills that people ask for in similar words | Yes, by repellers that point to the neighbour: the judge sees the nearest skills. |
-| A skill so generic that it matches almost anything | No. |
-| Improper, malicious or promotional content | Only as a label, for curation; not as a distance. |
-
-Two lessons so far:
-
-- **Repellers don't work as a penalty in the score.** We tried lowering a skill's level-1 score when the
-  message sat closer to a repeller than to a magnet. It added almost no hits and cost recall, so we dropped it.
-  Repellers are kept as data.
-- **Negation is a trap for rerankers.** They tend to ignore "not for: …" and reward the shared words instead.
-  That is why the scope line is written in the affirmative: it is the part that may go into the reranker's
-  input.
-
-**Status: in testing.** Repellers and scope lines exist for a 239-skill catalog of open-license vendor skills,
-all valid. No results are published yet, and the plugin does not use them.
-
 ### Limits
 
 - **They are only as good as the generator.** A weaker model once wrote every magnet of an image skill around
@@ -191,23 +165,63 @@ all valid. No results are published yet, and the plugin does not use them.
 - **There is no public generator yet.** The plugin reads a ready-made `magnets_file`; a generation command is a
   next step.
 - On SkillsBench, level 2 is already at its ceiling, so the effect of magnets on the final offer can't be read
-  there yet.
+  there.
 
 ## Status
 
 | Piece | State |
 |---|---|
-| Hermes Agent plugin, **Shadow** mode | Works. It routes every message in the background, records what it would have offered, and never changes the agent's turn. |
+| Hermes Agent plugin, **Shadow** mode | Works. It routes every message in the background, records what it would have offered, and never changes the agent's turn. It runs the earlier router setup (see [How it works](#how-it-works)). |
 | Inference through Triton (KServe v2 HTTP) | Works. It is the only backend wired in today. |
 | Inference through llama.cpp (`/v1/embeddings` + `/v1/rerank`) | **Planned default.** Tested in benchmarks, not yet selectable in the plugin. |
 | **Hint** mode | Planned: the router adds a short hint naming a skill, within a time budget. |
 | Magnet generation inside the plugin | Not yet. Magnets are loaded from a file. |
-| A harder public benchmark | Next research step: official vendor skills and real agent messages. |
+| Offer threshold for each install | Direction, not yet tested (see below). |
+| The harder public test set | Paused at 60 judged messages while the plugin's features are defined. |
 
 The first harness is [Hermes Agent](https://github.com/NousResearch/hermes-agent). The design keeps the
 harness behind an adapter, so others can follow.
 
+### Next steps
+
+- **An offer threshold that calibrates itself.** No fixed threshold carries over: the cut that held 10% false
+  offers moved from about 2 on two test sets to 3 or 4 on a third. The direction is to start conservative, let
+  Shadow mode record the distribution of scores on the user's own messages and skills, and set the threshold
+  by a target offer rate, with no labels needed. Session outcomes, such as offers taken or ignored, would then
+  adjust it. This has not been tested yet.
+- **Finishing the public test set** with more messages labelled by two judges. Paused for now.
+
 ## What we found
+
+### Where the research stands
+
+> [!NOTE]
+> **Work in progress, on a small sample.** These are the best results so far, on 21 positive messages. The
+> offer cut was tuned on the same messages. Read them as the current direction, not as a benchmark.
+
+The test is harder than SkillsBench, and public:
+
+- **Skills:** 239 official open-license skills from Hermes, Anthropic and OpenAI.
+- **Messages:** short, real first messages to coding agents, from SWE-chat.
+- **Labels:** two independent judges, gpt-6.2-sol and Claude Opus, labelled 60 messages. Each read the full
+  `SKILL.md` of every candidate. They agreed on 47 (κ 0.58): 21 with a fitting skill and 26 with none. Opus
+  was the stricter judge.
+
+| Setup | Fitting skill in the top 10 | Separation (AUC) | Right skill offered, at 3/26 false offers | Wrong skill offered |
+|---|---|---|---|---|
+| Descriptions only | 15/21 | 0.668 | 9/21 | 2 |
+| Magnets at level 1 | 20/21 | 0.722 | 11/21 | 0 |
+| Magnets at both levels, "better than none" signal | 20/21 | 0.800 | 13/21 | 0 |
+
+AUC is measured on the reranker's probability in the first two rows, and on the "better than none" signal in
+the third.
+
+- Magnets bring the right skill into the candidates almost every time: level-1 recall@10 goes from 0.548 to
+  0.921.
+- With magnets in the reranker and the "better than none" signal, the router offers the right skill for 13 of
+  21 and never offers a wrong one, at the same budget of false offers.
+- **The main failure left is silence.** On these short messages the reranker stays quiet on about 8 of the 21
+  positives. Wrong offers are rare.
 
 ### On a private set of real messages
 
@@ -218,7 +232,7 @@ are not, so these results can't be reproduced from this repository.
 |---|---|---|---|---|---|---|---|
 | Qwen3-Embedding-4B + Qwen3-Reranker-4B, instruction B | p(yes) > 0.5 | 12 | 22 | 4 | 2 | 16 | 38/44 |
 | same | matched, ≤ 14/144 false offers | 14 | 23 | 4 | 3 | 14 | 38/44 |
-| same, with a null candidate (G3) | matched, ≤ 14/144 false offers | 14 | 25 | 4 | 3 | 12 | 38/44 |
+| same, with the "better than none" signal | matched, ≤ 14/144 false offers | 14 | 25 | 4 | 3 | 12 | 38/44 |
 
 The matched cuts were tuned on the same 188 labeled messages they are scored on.
 
@@ -257,9 +271,13 @@ instruction B hit 23 to 25 of 44. The others:
 
 - Size doesn't explain it: the 8B did worse than the 4B.
 - At their default rule, most of these either offer nearly everything or stay silent.
-- The null-candidate rule (G3) did not carry over between model families.
+- The "better than none" signal did not carry over between model families.
+- **A fixed cut for that signal doesn't work.** Offering whenever the best skill beats "none" at all (a cut at
+  0) offers far too much. The signal is good, but the right threshold changes from one setting to another.
 - Magnets did carry over: 3 to 4 more of 44 messages reached the candidates on an embedder from another family (see
   [Magnets](#what-they-do)).
+- Repellers (requests a skill should *not* attract) were generated and tested at level 1. They made no
+  difference, including on a catalog of near-duplicate skills, and were dropped.
 
 So the decider is a Qwen3-4B solution, and we present it that way. The benchmark is model-neutral, so other
 models, or a reranker trained for this job, can be measured on it.
@@ -335,8 +353,12 @@ Hermes. Design notes: [docs/design.md](docs/design.md).
 ## Data and credits
 
 - **SkillsBench** (benchflow-ai), commit `e92b502adf8b`, Apache-2.0: the 87 tasks and their 202 skills.
-- **SWE-chat** (SALT-NLP), ODC-BY, gated: the real coding-agent messages used as negatives. Only session ids
-  are used; no text is redistributed.
+- **SWE-chat** (SALT-NLP), ODC-BY, gated: the real coding-agent messages used in the public tests. Only
+  session ids are used; no text is redistributed.
+- **Skills** from [Hermes Agent](https://github.com/NousResearch/hermes-agent) (Nous Research, commit
+  `1c99559a`), [anthropics/skills](https://github.com/anthropics/skills) (commit `c82f95bc`) and
+  [openai/skills](https://github.com/openai/skills) (commit `49f948fa`), open licenses only: the 239-skill
+  public catalog.
 - **Qwen3-Embedding** and **Qwen3-Reranker** (Qwen team): the model pair.
 
 ### Related work

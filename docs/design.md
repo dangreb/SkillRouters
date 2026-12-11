@@ -165,6 +165,22 @@ reaches it in 86/87 tasks, so their level-2 effect can't be read there.
     29 → 11 out of 156.
   The Qwen3-4B pair is pending. The live scenarios are in `bench/plans/scenarios.md`.
 
+  Decision (user, 2026-12-11): **repellers are abandoned.** On catalog A (60 judged messages, short and
+  conversational, with near-duplicate skills), magall + repellers was identical to magall. Fine-tuning has lost
+  priority, so they are not kept as training data either. The generated sets stay in the history. The
+  `applies_when` line, a by-product of the same pass, is still under test in the magall + applies row.
+
+Offer threshold in production (direction, 2026-12-11; not yet tested): the offer signal is G3 n2 (top skill
+against the "none" null document). It separated better than p(yes) on every set. Its matched cut moved from
+about 2 (acervo, SkillsBench) to 3–4 (catalog A), so no fixed number transfers. The matched cut in the study
+tables is an evaluation tool, tuned on labels, not a production setting. Direction:
+1. Start conservative: silence first, the entry posture.
+2. In shadow mode, record the distribution of G3 scores on the user's own messages and catalog. Set the
+   threshold by a target offer rate (for example the top 5–10% of observed scores; most messages need no skill).
+   This needs no labels.
+3. After shadow mode, nudge the threshold with session outcomes, such as offers taken or ignored.
+Testable offline with the existing sets: calibrate by quantile on one set and measure on another.
+
 ## Packaging
 
 uv project, src layout, Python >= 3.11, one runtime dependency (numpy). Installed as a pip package, Hermes finds

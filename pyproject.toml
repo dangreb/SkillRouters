@@ -11,7 +11,7 @@ dependencies = ["numpy>=1.26"]
 skill-routers = "skill_routers.harness.hermes:register"
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "huggingface_hub", "pandas"]
 
 [build-system]
 requires = ["hatchling"]
