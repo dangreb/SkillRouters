@@ -27,6 +27,7 @@ almost nothing.
 Retrieve, rerank, and abstain. This is the setup the research has reached so far:
 
 ```mermaid
+%%{init: {"flowchart": {"diagramPadding": 150}}}%%
 flowchart LR
     M[<h2>Prompt</h2><br />] --> L1["<h3>Gatekeeper</h3><hr />Qwen3-Embedding-4B<br/>top 10 skills"]
     L1 --> L2["<h3>Decisor</h3><hr/>Qwen3-Reranker-4B, instruction B<br/>reads name, description and magnets"]
