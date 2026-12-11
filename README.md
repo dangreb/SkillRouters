@@ -28,11 +28,12 @@ Retrieve, rerank, and abstain. This is the setup the research has reached so far
 
 ```mermaid
 flowchart LR
-    M[User message] --> L1["Level 1: gatekeeper<br/>Qwen3-Embedding-4B<br/>top 10 skills"]
-    L1 --> L2["Level 2: decider<br/>Qwen3-Reranker-4B, instruction B<br/>reads name, description and magnets"]
-    L2 --> G["Better than<br/>offering nothing?"]
-    G -->|"yes, above the threshold"| O[Offer one skill]
-    G -->|otherwise| S[Silence]
+    M[<h2>Prompt</h2><br />] --> L1["<h3>Gatekeeper</h3><hr />Qwen3-Embedding-4B<br/>top 10 skills"]
+    L1 --> L2["<h3>Decisor</h3><hr/>Qwen3-Reranker-4B, instruction B<br/>reads name, description and magnets"]
+    L2 --> G{"Better Than<br/>Silence?"}
+    G -->|"yes"| O[<br />Offer one skill<br />&nbsp;]
+    O -->|"yes"| S[Silence]
+    G -->|"no"| S@{ shape: dbl-circ, label: "END" }
 ```
 
 1. **Gatekeeper.** The message is embedded and compared with every skill. Each skill scores the better of two
