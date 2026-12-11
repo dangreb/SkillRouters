@@ -31,7 +31,7 @@ flowchart LR
     M[<h2>Prompt</h2><br />] --> L1["<h3>Gatekeeper</h3><hr />Qwen3-Embedding-4B<br/>top 10 skills"]
     L1 --> L2["<h3>Decisor</h3><hr/>Qwen3-Reranker-4B, instruction B<br/>reads name, description and magnets"]
     L2 --> G{"Better Than<br/>Silence?"}
-    G -->|"yes"| O[<br />Offer one skill<br />&nbsp;]
+    G -->|"yes"| O[<h3>Offer one skill</h3><br />]
     O -->|"yes"| S[Silence]
     G -->|"no"| S@{ shape: dbl-circ, label: "END" }
 ```
