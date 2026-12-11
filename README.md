@@ -63,7 +63,7 @@ the language of their situation: their material, their problem, often in the mid
 knowing the skill exists. The two kinds of text sit far apart even when they mean the same thing. Magnets close
 that gap from the skill's side, so a message can match a request instead of a description.
 
-| &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description, as the author wrote it | Magnet, as a person might ask |
+| Skill&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Description, as the author wrote it | Magnet, as a person might ask |
 | :---| :---|---|
 | `ip-as-logo` | "Design minimal cute IP mascot marks readable at 32px." | "I need a simple little mascot for my app." |
 | `rss-feeds` | "Read RSS, Atom, JSON feeds; discover feeds behind a page." | "What's new on this blog?" |
