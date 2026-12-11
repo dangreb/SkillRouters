@@ -32,7 +32,7 @@ flowchart LR
     L1 --> L2["<h3>Decisor</h3><hr/>Qwen3-Reranker-4B, instruction B<br/>reads name, description and magnets"]
     L2 --> G{"Better Than<br/>Silence?"}
     G -->|"yes"| O[Offer one skill]
-    O -->|"yes"| S[Silence]
+    O --> S
     G -->|"no"| S@{ shape: dbl-circ, label: "END" }
 ```
 
